@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3x3 PLL 公式教學表</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+            background: #f4f6f9;
+            color: #1e2430;
+            min-height: 100dvh;
+        }
+
+        .workspace {
+            display: flex;
+            min-height: 100dvh;
+            background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 100%);
+        }
+
+        .workspace.demo-open {
+            background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 calc(100% - 440px), #dbe3ee calc(100% - 440px), #c7d2e0 100%);
+        }
+
+        /* 左側公式表格區 */
+        .table-pane {
+            flex: 1;
+            min-width: 0;
+            padding: 18px 20px;
+            background: transparent;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 12px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .page-header h1 {
+            margin: 0;
+            font-size: 20px;
+            color: #111827;
+        }
+
+        .page-header span {
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        table.pll-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        table.pll-table th,
+        table.pll-table td {
+            border: 1px solid #334155;
+            padding: 10px 12px;
+            vertical-align: middle;
+        }
+
+        table.pll-table th {
+            background: #f1f5f9;
+            font-weight: 700;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+
+        table.pll-table tbody tr {
+            cursor: pointer;
+            transition: background 0.14s ease;
+        }
+
+        table.pll-table tbody tr:hover {
+            background: #e0f2fe;
+        }
+
+        table.pll-table tbody tr.selected {
+            background: #bae6fd;
+        }
+
+        .col-id {
+            width: 68px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .col-diagram {
+            width: 84px;
+            text-align: center;
+        }
+
+        .diagram-box {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border: 1.5px solid #1e293b;
+            background: #fff;
+        }
+
+        .diagram-box.has-img {
+            border: none;
+            background: transparent;
+            display: block;
+        }
+
+        .diagram-box .cell {
+            border: 0.5px solid #64748b;
+            background: #fff;
+        }
+
+        .diagram-box img {
+            width: 58px;
+            height: 58px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .col-alg {
+            width: 250px;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .alg-item {
+            padding: 2px 4px;
+            border-radius: 5px;
+        }
+
+        .alg-item:hover {
+            background: rgba(2, 132, 199, 0.12);
+        }
+
+        .alg-sub {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px dashed #94a3b8;
+            color: #0369a1;
+        }
+
+        .col-desc {
+            line-height: 1.55;
+            color: #334155;
+        }
+
+        .col-prob {
+            width: 78px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .demo-tag {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 2px 7px;
+            font-size: 11px;
+            font-family: sans-serif;
+            border-radius: 4px;
+            background: #0284c7;
+            color: #fff;
+        }
+
+        /* 右側無縫嵌入演示區：預設隱藏，點公式才出現 */
+        .stage-pane {
+            display: none;
+            width: 440px;
+            flex-shrink: 0;
+            height: 100dvh;
+            position: sticky;
+            top: 0;
+            background: transparent;
+            border-left: 1px solid rgba(15, 23, 42, 0.1);
+        }
+
+        .workspace.demo-open .stage-pane {
+            display: block;
+        }
+
+        .stage-pane iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: transparent;
+            display: block;
+        }
+
+        @media (max-width: 960px) {
+            .workspace {
+                flex-direction: column;
+                background: #f8fafc;
+            }
+            .workspace.demo-open {
+                background: #f8fafc;
+            }
+            .stage-pane {
+                width: 100%;
+                height: 390px;
+                top: auto;
+                bottom: 0;
+                position: sticky;
+                z-index: 30;
+                border-left: none;
+                border-top: 1px solid rgba(15, 23, 42, 0.12);
+                background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="workspace" id="workspace">
+    <div class="table-pane" id="table-pane">
+        <div class="page-header">
+            <h1>3x3 PLL 公式教學表</h1>
+            <span>點擊公式即可開啟演示；點擊空白處可收起演示</span>
+        </div>
+
+        <table class="pll-table">
+            <thead>
+                <tr>
+                    <th class="col-id">編號</th>
+                    <th class="col-diagram">情形</th>
+                    <th class="col-alg">公式</th>
+                    <th class="col-desc">說明</th>
+                    <th class="col-prob">發生機率</th>
+                </tr>
+            </thead>
+            <tbody id="pll-tbody"></tbody>
+        </table>
+    </div>
+
+    <div class="stage-pane" id="stage-pane">
+        <iframe
+            id="demo-iframe"
+            allowtransparency="true"
+            src="demo.html?title=T%20Perm&f1=F%20R%20U'%20R'%20U%20R%20U%20R2%20F'%20R%20U%20R%20U'%20R'&f2=R%20U%20R'%20U'%20R'%20F%20R2%20U'%20R'%20U'%20R%20U%20R'%20F'"
+            title="3D 公式演示"
+        ></iframe>
+    </div>
+</div>
+
+<script>
+    const PLL_ROWS = [
+        {
+            id: "Ua",
+            img: "",
+            prob: "1/18",
+            desc: "三邊順時針輪換。可用中層 M2 手法，或純 R/U 手法，兩者都相當順手。",
+            algs: [
+                { label: "方式 1 (中層)", f1: "M2 U' M U2 M' U' M2", f2: "M2 U M U2 M' U M2" },
+                { label: "方式 2 (RU)", f1: "R2 U R U R' U' R' U' R' U R'", f2: "R U' R U R U R U' R' U' R2" }
+            ]
+        },
+        {
+            id: "Ub",
+            img: "",
+            prob: "1/18",
+            desc: "三邊逆時針輪換，與 Ua 鏡像對稱，只差在 U 與 U' 的方向。",
+            algs: [
+                { label: "方式 1 (中層)", f1: "M2 U M U2 M' U M2", f2: "M2 U' M U2 M' U' M2" },
+                { label: "方式 2 (RU)", f1: "R U' R U R U R U' R' U' R2", f2: "R2 U R U R' U' R' U' R' U R'" }
+            ]
+        },
+        {
+            id: "H",
+            img: "",
+            prob: "1/72",
+            desc: "對邊兩兩互換，全中層 M2 搭配 U2 即可快速完成。",
+            algs: [
+                { label: "標準", f1: "M2 U' M2 U2 M2 U' M2", f2: "M2 U M2 U2 M2 U M2" }
+            ]
+        },
+        {
+            id: "Z",
+            img: "",
+            prob: "1/36",
+            desc: "鄰邊兩兩斜向互換，注意擺放方向讓兩組交換邊分別位於前右與後左。",
+            algs: [
+                { label: "標準", f1: "U2 M U2 M2 U2 M U' M2 U' M2", f2: "M2 U M2 U M' U2 M2 U2 M' U2" }
+            ]
+        },
+        {
+            id: "T",
+            img: "",
+            prob: "1/18",
+            desc: "最經典的 PLL 公式，左側一對已完成（Headlights），右側兩角與兩邊同時互換。",
+            algs: [
+                { label: "標準", f1: "F R U' R' U R U R2 F' R U R U' R'", f2: "R U R' U' R' F R2 U' R' U' R U R' F'" }
+            ]
+        },
+        {
+            id: "F",
+            img: "",
+            prob: "1/18",
+            desc: "有一整條完成的三連塊，前段 R' U' F' 接 T Perm 的核心段落。",
+            algs: [
+                { label: "標準", f1: "R' U' R U' R' U R U R2 F' R U R U' R' F U R", f2: "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R" }
+            ]
+        },
+        {
+            id: "Ja",
+            img: "",
+            prob: "1/18",
+            desc: "左側有一整條完成色塊，與 Jb 互為左右鏡像。",
+            algs: [
+                { label: "方式 1", f1: "R U' L' U R' U2 L U' L' U2 L", f2: "L' U2 L U L' U2 R U' L U R'" },
+                { label: "方式 2", f1: "U' L' U' L2 F L' U' L' U L F' L' U L", f2: "L' U' L F L' U' L U L F' L2 U L U" }
+            ]
+        },
+        {
+            id: "Jb",
+            img: "",
+            prob: "1/18",
+            desc: "右側有一整條完成色塊，非常順手的右手公式。",
+            algs: [
+                { label: "方式 1", f1: "L' U R U L U2 R' U R U2 R'", f2: "R U2 R' U' R U2 L' U' R' U' L" },
+                { label: "方式 2 (常用)", f1: "U R U R2 F' R U R U' R' F R U' R'", f2: "R U R' F' R U R' U' R' F R2 U' R' U'" }
+            ]
+        },
+        {
+            id: "Aa",
+            img: "",
+            prob: "1/18",
+            desc: "三角順時針輪換，可用小寫雙層 r 起手，或整顆上翻 x 后轉 D2。",
+            algs: [
+                { label: "方式 1 (雙層 r)", f1: "F r U' r' U r U r2 F' r U r U' r'", f2: "r U r' U' r' F r2 U' r' U' r U r' F'" },
+                { label: "方式 2 (x 轉向)", f1: "x R2 D2 R U R' D2 R U' R x'", f2: "x R' U R' D2 R U' R' D2 R2 x'" }
+            ]
+        },
+        {
+            id: "Ab",
+            img: "",
+            prob: "1/18",
+            desc: "三角逆時針輪換，與 Aa 互為逆向或鏡像。",
+            algs: [
+                { label: "方式 1 (雙層 l)", f1: "F' l' U l U' l' U' l2 F l' U' l' U l", f2: "l' U' l U l F' l2 U l U l' U' l F" },
+                { label: "方式 2 (x 轉向)", f1: "x R' U R' D2 R U' R' D2 R2 x'", f2: "x R2 D2 R U R' D2 R U' R x'" }
+            ]
+        },
+        {
+            id: "Y",
+            img: "",
+            prob: "1/18",
+            desc: "對角兩角互換＋兩鄰邊互換，左前角有一塊獨立完成的 1x1x2 區塊。",
+            algs: [
+                { label: "標準", f1: "F R' F' R U R U' R' F R U' R' U R U R' F'", f2: "F R U' R' U' R U R' F' R U R' U' R' F R F'" }
+            ]
+        },
+        {
+            id: "V",
+            img: "",
+            prob: "1/18",
+            desc: "對角兩角互換，注意中間有一個小寫雙層 d' 轉動。",
+            algs: [
+                { label: "標準", f1: "F' R' F' R U' R U R2 F R d R U' R", f2: "R' U R' d' R' F' R2 U' R' U R' F R F" }
+            ]
+        },
+        {
+            id: "Na",
+            img: "",
+            prob: "1/72",
+            desc: "兩組對角互換（右前與左後有兩條完成的 1x1x2），推薦使用方式 2 較順手。",
+            algs: [
+                { label: "方式 1", f1: "R U R' U2 R U R2 F' R U R U' R' F R U' R' U' R U' R'", f2: "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'" },
+                { label: "方式 2 (推薦)", f1: "R F U' R' U R U F' R2 F' R U R U' R' F", f2: "F' R U R' U' R' F R2 F U' R' U' R U F' R'" }
+            ]
+        },
+        {
+            id: "Nb",
+            img: "",
+            prob: "1/72",
+            desc: "兩組對角互換，與 Na 鏡像對稱（左前與右後有兩條完成的 1x1x2）。",
+            algs: [
+                { label: "標準", f1: "R' U R' F R F' R U' R' F' U F R U R' U' R", f2: "R' U R U' R' F' U' F R U R' F R' F' R U' R" }
+            ]
+        },
+        {
+            id: "E",
+            img: "",
+            prob: "1/36",
+            desc: "兩組鄰角互換，四個邊塊都已歸位；先做 x' 再連續做四組類似 Sexy Move 的 D 層公式。",
+            algs: [
+                { label: "標準", f1: "x' D R U R' D' R U' R' D R U' R' D' R U R' x", f2: "x' R U' R' D R U R' D' R U R' D R U' R' D' x" }
+            ]
+        },
+        {
+            id: "Ra",
+            img: "",
+            prob: "1/18",
+            desc: "鄰角互換＋鄰邊互換，頭燈（Headlights）在左側，完成對在前方。",
+            algs: [
+                { label: "標準", f1: "U R U2 R D R' U R D' R' U' R' U R U R'", f2: "R U' R' U' R U R D R' U' R D' R' U2 R' U'" }
+            ]
+        },
+        {
+            id: "Rb",
+            img: "",
+            prob: "1/18",
+            desc: "與 Ra 鏡像，頭燈在前方，完成對在右側。",
+            algs: [
+                { label: "標準", f1: "U R2 F R U R U' R' F' R U2 R' U2 R", f2: "R' U2 R U2 R' F R U R' U' R' F' R2 U'" }
+            ]
+        },
+        {
+            id: "Ga",
+            img: "",
+            prob: "1/18",
+            desc: "G 系列之一：頭燈在左側，完成對在右前方。",
+            algs: [
+                { label: "標準", f1: "D R' U' R D' U R2 U R' U R U' R U' R2", f2: "R2 U R' U R' U' R U' R2 U' D R' U R D'" }
+            ]
+        },
+        {
+            id: "Gb",
+            img: "",
+            prob: "1/18",
+            desc: "G 系列之一：頭燈在左側，完成對在右後方。",
+            algs: [
+                { label: "標準", f1: "D' R2 U R' U R' U' R U' R2 D U' R' U R", f2: "R' U' R U D' R2 U R' U R U' R U' R2 D" }
+            ]
+        },
+        {
+            id: "Gc",
+            img: "",
+            prob: "1/18",
+            desc: "G 系列之一：頭燈在右側，完成對在左前方。",
+            algs: [
+                { label: "標準", f1: "U' R2 F' R U R U' R' F' R U2 R' U2 R' F2 R2", f2: "R2 F2 R U2 R U2 R' F R U R' U' R' F R2 U" }
+            ]
+        },
+        {
+            id: "Gd",
+            img: "",
+            prob: "1/18",
+            desc: "G 系列之一：頭燈在左側，完成對在左前方。",
+            algs: [
+                { label: "標準", f1: "D R2 U' R U' R U R' U R2 D' U R U' R'", f2: "R U R' U' D R2 U' R U' R' U R' U R2 D'" }
+            ]
+        }
+    ];
+
+    const workspaceEl = document.getElementById('workspace');
+    const stagePaneEl = document.getElementById('stage-pane');
+    const tbody = document.getElementById('pll-tbody');
+    const demoIframe = document.getElementById('demo-iframe');
+
+    function openDemoForFormula(title, f1, f2, trEl) {
+        document.querySelectorAll('#pll-tbody tr').forEach(r => r.classList.remove('selected'));
+        if (trEl) trEl.classList.add('selected');
+
+        workspaceEl.classList.add('demo-open');
+
+        demoIframe.contentWindow.postMessage({
+            type: 'SET_FORMULAS',
+            title,
+            f1,
+            f2,
+            autoPlay: false
+        }, '*');
+    }
+
+    function hideDemo() {
+        workspaceEl.classList.remove('demo-open');
+        document.querySelectorAll('#pll-tbody tr').forEach(r => r.classList.remove('selected'));
+    }
+
+    // 點擊空白處時隱藏演示區
+    document.addEventListener('click', (e) => {
+        if (!workspaceEl.classList.contains('demo-open')) return;
+        const clickedFormulaTrigger = e.target.closest('.alg-item, tbody tr');
+        const clickedStage = e.target.closest('#stage-pane');
+        if (!clickedFormulaTrigger && !clickedStage) {
+            hideDemo();
+        }
+    });
+
+    function createDiagramCell(row) {
+        const tdDiag = document.createElement('td');
+        tdDiag.className = 'col-diagram';
+
+        const box = document.createElement('div');
+        box.className = 'diagram-box';
+
+        const gridFallback = document.createElement('div');
+        gridFallback.style.display = 'contents';
+        gridFallback.innerHTML = '<div class="cell"></div>'.repeat(9);
+        box.appendChild(gridFallback);
+
+        if (row.img) {
+            const img = document.createElement('img');
+            img.src = row.img;
+            img.alt = `${row.id} 情形圖`;
+            img.onload = () => {
+                box.classList.add('has-img');
+                gridFallback.style.display = 'none';
+            };
+            img.onerror = () => {
+                img.remove();
+            };
+            box.appendChild(img);
+        }
+
+        tdDiag.appendChild(box);
+        return tdDiag;
+    }
+
+    PLL_ROWS.forEach((row) => {
+        const tr = document.createElement('tr');
+
+        const tdId = document.createElement('td');
+        tdId.className = 'col-id';
+        tdId.textContent = row.id;
+
+        const tdDiag = createDiagramCell(row);
+
+        const tdAlg = document.createElement('td');
+        tdAlg.className = 'col-alg';
+
+        row.algs.forEach((algItem, idx) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'alg-item' + (idx > 0 ? ' alg-sub' : '');
+            wrap.innerHTML = `${algItem.f2} <span class="demo-tag">演示 ${algItem.label}</span>`;
+            wrap.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openDemoForFormula(`${row.id} (${algItem.label})`, algItem.f1, algItem.f2, tr);
+            });
+            tdAlg.appendChild(wrap);
+        });
+
+        const tdDesc = document.createElement('td');
+        tdDesc.className = 'col-desc';
+        tdDesc.textContent = row.desc;
+
+        const tdProb = document.createElement('td');
+        tdProb.className = 'col-prob';
+        tdProb.textContent = row.prob;
+
+        tr.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const primary = row.algs[0];
+            openDemoForFormula(`${row.id} (${primary.label})`, primary.f1, primary.f2, tr);
+        });
+
+        tr.append(tdId, tdDiag, tdAlg, tdDesc, tdProb);
+        tbody.appendChild(tr);
+    });
+</script>
+</body>
+</html>

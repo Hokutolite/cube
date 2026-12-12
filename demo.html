@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D 公式演示器</title>
+    <style>
+        :root {
+            --card-bg: rgba(24, 27, 38, 0.78);
+            --border: rgba(255, 255, 255, 0.14);
+            --accent: #0284c7;
+            --active-bg: #ffb703;
+            --active-text: #11131a;
+            --done-bg: rgba(2, 132, 199, 0.16);
+            --text: #f8f9fa;
+            --muted: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: var(--text);
+            user-select: none;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+        #case-badge {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        #case-badge strong { color: #7dd3fc; }
+        #case-badge span { color: var(--muted); font-family: monospace; font-size: 11.5px; }
+
+        #player-dock {
+            position: fixed;
+            left: 12px;
+            right: 12px;
+            bottom: 12px;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 9px 11px;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .btn-group { display: flex; align-items: center; gap: 6px; }
+
+        button {
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text);
+            border-radius: 7px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+
+        button:hover { background: rgba(125, 211, 252, 0.25); border-color: #7dd3fc; }
+        button:active { transform: scale(0.96); }
+
+        #play-btn {
+            padding: 6px 13px;
+            font-size: 12.5px;
+            background: #38bdf8;
+            border: none;
+            color: #0b101b;
+        }
+
+        #play-btn.playing {
+            background: #ffb703;
+            color: #11131a;
+        }
+
+        .mini-ctrl { padding: 6px 9px; font-size: 12px; }
+
+        .speed-box { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); }
+        .speed-btn { padding: 4px 6px; font-size: 11px; font-family: monospace; }
+        .speed-btn.active { background: #38bdf8; border-color: #38bdf8; color: #0b101b; }
+
+        #steps-strip {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            overflow-x: auto;
+            padding: 2px 1px 4px 1px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.22) transparent;
+        }
+
+        #steps-strip::-webkit-scrollbar { height: 4px; }
+        #steps-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 4px; }
+
+        .step-chip {
+            flex: 0 0 auto;
+            padding: 5px 9px;
+            border-radius: 7px;
+            font-family: monospace;
+            font-size: 12.5px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text);
+        }
+
+        .step-chip.done { background: var(--done-bg); border-color: rgba(125, 211, 252, 0.45); color: #e0f2fe; }
+        .step-chip.current {
+            background: var(--active-bg);
+            border-color: #ffd166;
+            color: var(--active-text);
+            box-shadow: 0 0 10px rgba(255, 183, 3, 0.55);
+        }
+    </style>
+    <script src="../three.min.js"></script>
+    <script src="../OrbitControls.js"></script>
+</head>
+<body>
+
+<div id="case-badge">
+    <strong id="case-title">T Perm</strong>
+    <span id="f1-preview">前置: -</span>
+</div>
+
+<div id="player-dock">
+    <div class="controls-row">
+        <div class="btn-group">
+            <button id="play-btn" type="button">▶ 播放</button>
+            <button id="restart-f2-btn" class="mini-ctrl" type="button">起點</button>
+        </div>
+        <div class="speed-box">
+            <span>速度</span>
+            <button type="button" class="speed-btn" data-speed="0.5">0.5x</button>
+            <button type="button" class="speed-btn active" data-speed="1">1x</button>
+            <button type="button" class="speed-btn" data-speed="1.5">1.5x</button>
+            <button type="button" class="speed-btn" data-speed="2">2x</button>
+        </div>
+    </div>
+    <div id="steps-strip"></div>
+</div>
+
+<script>
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(5.4, 4.5, 6.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 15;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.75);
+    dirLight1.position.set(10, 16, 12);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0xdbeafe, 0.35);
+    dirLight2.position.set(-10, -12, -8);
+    scene.add(dirLight2);
+
+    const colors = [0xd90429, 0xf77f00, 0xf8f9fa, 0xffd100, 0x039906, 0x030399];
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.42, metalness: 0.15 });
+    const stickerMaterials = colors.map(hex => new THREE.MeshStandardMaterial({
+        color: hex, roughness: 0.22, metalness: 0.05, side: THREE.FrontSide
+    }));
+
+    function createRoundedRectShape(width, height, radius) {
+        const shape = new THREE.Shape();
+        const x = -width / 2, y = -height / 2;
+        shape.moveTo(x + radius, y);
+        shape.lineTo(x + width - radius, y);
+        shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+        shape.lineTo(x + width, y + height - radius);
+        shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        shape.lineTo(x + radius, y + height);
+        shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+        shape.lineTo(x, y + radius);
+        shape.quadraticCurveTo(x, y, x + radius, y);
+        return shape;
+    }
+
+    function createRoundedBoxGeometry(size, radius, smoothness = 3) {
+        const shape = createRoundedRectShape(size - radius * 2, size - radius * 2, radius);
+        const geo = new THREE.ExtrudeGeometry(shape, {
+            depth: size - radius * 2,
+            bevelEnabled: true,
+            bevelSegments: smoothness,
+            steps: 1,
+            bevelSize: radius,
+            bevelThickness: radius
+        });
+        geo.center();
+        return geo;
+    }
+
+    const stickerGeometry = new THREE.ShapeGeometry(createRoundedRectShape(0.76, 0.76, 0.11), 6);
+    const bodyGeometry = createRoundedBoxGeometry(0.96, 0.08, 3);
+    const CUBIE_SPACING = 1.01;
+
+    let cubies = [];
+    const cubeGroup = new THREE.Group();
+    scene.add(cubeGroup);
+
+    function createFlatFrontArrow() {
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0.42);
+        shape.lineTo(0.24, 0.05);
+        shape.lineTo(0.09, 0.05);
+        shape.lineTo(0.09, -0.35);
+        shape.lineTo(-0.09, -0.35);
+        shape.lineTo(-0.09, 0.05);
+        shape.lineTo(-0.24, 0.05);
+        shape.closePath();
+
+        const geo = new THREE.ShapeGeometry(shape);
+        geo.rotateX(-Math.PI / 2);
+        geo.rotateY(Math.PI);
+
+        const arrow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+            color: 0x0284c7, transparent: true, opacity: 0.9, side: THREE.DoubleSide
+        }));
+        arrow.position.set(0, -1.52, 2.25);
+        return arrow;
+    }
+    scene.add(createFlatFrontArrow());
+
+    function addSticker(parent, mat, pos, rot) {
+        const sticker = new THREE.Mesh(stickerGeometry, mat);
+        sticker.position.copy(pos);
+        sticker.rotation.set(rot.x, rot.y, rot.z);
+        parent.add(sticker);
+    }
+
+    function resetCubeGeometry() {
+        while (cubeGroup.children.length > 0) {
+            cubeGroup.remove(cubeGroup.children[0]);
+        }
+        cubies = [];
+        const offset = 0.483;
+
+        for (let x = -1; x <= 1; x++) {
+            for (let y = -1; y <= 1; y++) {
+                for (let z = -1; z <= 1; z++) {
+                    const cubie = new THREE.Group();
+                    cubie.add(new THREE.Mesh(bodyGeometry, bodyMaterial));
+
+                    if (x === 1)  addSticker(cubie, stickerMaterials[0], new THREE.Vector3(offset, 0, 0),  { x: 0, y: Math.PI / 2, z: 0 });
+                    if (x === -1) addSticker(cubie, stickerMaterials[1], new THREE.Vector3(-offset, 0, 0), { x: 0, y: -Math.PI / 2, z: 0 });
+                    if (y === 1)  addSticker(cubie, stickerMaterials[2], new THREE.Vector3(0, offset, 0),  { x: -Math.PI / 2, y: 0, z: 0 });
+                    if (y === -1) addSticker(cubie, stickerMaterials[3], new THREE.Vector3(0, -offset, 0), { x: Math.PI / 2, y: 0, z: 0 });
+                    if (z === 1)  addSticker(cubie, stickerMaterials[4], new THREE.Vector3(0, 0, offset),  { x: 0, y: 0, z: 0 });
+                    if (z === -1) addSticker(cubie, stickerMaterials[5], new THREE.Vector3(0, 0, -offset), { x: 0, y: Math.PI, z: 0 });
+
+                    cubie.position.set(x * CUBIE_SPACING, y * CUBIE_SPACING, z * CUBIE_SPACING);
+                    cubeGroup.add(cubie);
+                    cubies.push(cubie);
+                }
+            }
+        }
+    }
+
+    const pivot = new THREE.Object3D();
+    scene.add(pivot);
+
+    function parseMoves(rawStr) {
+        if (!rawStr) return [];
+        const cleaned = rawStr
+            .replace(/\(([^()]+)\)\s*2/g, '$1 $1')
+            .replace(/[()[\]{}"“”\-]/g, ' ');
+        return cleaned.match(/(?:[RLUDFBMSErludfb]|(?<![a-zA-Z])[XYZxyz])['2]?/g) || [];
+    }
+
+    function getMoveParams(move) {
+        if (!move) return null;
+        const face = move[0];
+        const mod = move.slice(1);
+        let axis, layers, angle;
+
+        switch (face) {
+            case 'R': axis = 'x'; layers = [1]; angle = -Math.PI / 2; break;
+            case 'L': axis = 'x'; layers = [-1]; angle = Math.PI / 2; break;
+            case 'U': axis = 'y'; layers = [1]; angle = -Math.PI / 2; break;
+            case 'D': axis = 'y'; layers = [-1]; angle = Math.PI / 2; break;
+            case 'F': axis = 'z'; layers = [1]; angle = -Math.PI / 2; break;
+            case 'B': axis = 'z'; layers = [-1]; angle = Math.PI / 2; break;
+
+            case 'r': axis = 'x'; layers = [1, 0]; angle = -Math.PI / 2; break;
+            case 'l': axis = 'x'; layers = [-1, 0]; angle = Math.PI / 2; break;
+            case 'u': axis = 'y'; layers = [1, 0]; angle = -Math.PI / 2; break;
+            case 'd': axis = 'y'; layers = [-1, 0]; angle = Math.PI / 2; break;
+            case 'f': axis = 'z'; layers = [1, 0]; angle = -Math.PI / 2; break;
+            case 'b': axis = 'z'; layers = [-1, 0]; angle = Math.PI / 2; break;
+
+            case 'M': axis = 'x'; layers = [0]; angle = Math.PI / 2; break;
+            case 'S': axis = 'z'; layers = [0]; angle = -Math.PI / 2; break;
+            case 'E': axis = 'y'; layers = [0]; angle = Math.PI / 2; break;
+
+            case 'X': case 'x': axis = 'x'; layers = [-1, 0, 1]; angle = -Math.PI / 2; break;
+            case 'Y': case 'y': axis = 'y'; layers = [-1, 0, 1]; angle = -Math.PI / 2; break;
+            case 'Z': case 'z': axis = 'z'; layers = [-1, 0, 1]; angle = -Math.PI / 2; break;
+            default: return null;
+        }
+
+        const isDoubleTurn = mod === "2";
+        if (mod === "'") angle *= -1;
+        else if (isDoubleTurn) angle *= 2;
+        else if (mod !== "") return null;
+
+        return { axis, layers, angle, isDoubleTurn };
+    }
+
+    function snapCubies() {
+        cubies.forEach(cubie => {
+            cubeGroup.attach(cubie);
+            cubie.position.x = Math.round(cubie.position.x / CUBIE_SPACING) * CUBIE_SPACING;
+            cubie.position.y = Math.round(cubie.position.y / CUBIE_SPACING) * CUBIE_SPACING;
+            cubie.position.z = Math.round(cubie.position.z / CUBIE_SPACING) * CUBIE_SPACING;
+        });
+    }
+
+    function applyMoveInstant(move) {
+        const params = getMoveParams(move);
+        if (!params) return;
+        pivot.rotation.set(0, 0, 0);
+        pivot.updateMatrixWorld();
+
+        cubies.forEach(cubie => {
+            const coord = Math.round(cubie.position[params.axis] / CUBIE_SPACING);
+            if (params.layers.includes(coord)) pivot.attach(cubie);
+        });
+
+        pivot.rotation[params.axis] = params.angle;
+        pivot.updateMatrixWorld();
+        snapCubies();
+        pivot.rotation.set(0, 0, 0);
+    }
+
+    function animateMove(move, duration, onDone) {
+        const params = getMoveParams(move);
+        if (!params) { if (onDone) onDone(); return; }
+
+        pivot.rotation.set(0, 0, 0);
+        pivot.updateMatrixWorld();
+
+        cubies.forEach(cubie => {
+            const coord = Math.round(cubie.position[params.axis] / CUBIE_SPACING);
+            if (params.layers.includes(coord)) pivot.attach(cubie);
+        });
+
+        const startTime = performance.now();
+        function frame(now) {
+            const t = Math.min((now - startTime) / duration, 1);
+            // 轉兩次時用較平穩的 easeInOutCubic，視覺上更有「轉兩下」的節奏
+            const ease = params.isDoubleTurn
+                ? (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+                : (1 - Math.pow(1 - t, 3));
+            pivot.rotation[params.axis] = params.angle * ease;
+
+            if (t < 1) {
+                requestAnimationFrame(frame);
+            } else {
+                pivot.rotation[params.axis] = params.angle;
+                pivot.updateMatrixWorld();
+                snapCubies();
+                pivot.rotation.set(0, 0, 0);
+                if (onDone) onDone();
+            }
+        }
+        requestAnimationFrame(frame);
+    }
+
+    let f1Moves = [];
+    let f2Moves = [];
+    let currentStepIndex = -1;
+    let isPlaying = false;
+    let isStepAnimating = false;
+    let playbackSpeed = 1;
+    let animToken = 0;
+
+    const caseTitleEl = document.getElementById('case-title');
+    const f1PreviewEl = document.getElementById('f1-preview');
+    const playBtn = document.getElementById('play-btn');
+    const restartF2Btn = document.getElementById('restart-f2-btn');
+    const stepsStrip = document.getElementById('steps-strip');
+
+    function setPlayingState(playing) {
+        isPlaying = playing;
+        playBtn.classList.toggle('playing', isPlaying);
+        playBtn.textContent = isPlaying ? '❚❚ 暫停' : '▶ 播放';
+    }
+
+    function rebuildStateUpToF2Step(targetIdx) {
+        animToken++;
+        isStepAnimating = false;
+        setPlayingState(false);
+
+        resetCubeGeometry();
+        f1Moves.forEach(m => applyMoveInstant(m));
+
+        const clampedIdx = Math.max(-1, Math.min(targetIdx, f2Moves.length - 1));
+        for (let i = 0; i <= clampedIdx; i++) {
+            applyMoveInstant(f2Moves[i]);
+        }
+        currentStepIndex = clampedIdx;
+        renderStepsHighlight();
+    }
+
+    function renderStepsList() {
+        stepsStrip.innerHTML = '';
+        f2Moves.forEach((move, idx) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'step-chip';
+            chip.textContent = `${idx + 1}. ${move}`;
+            chip.addEventListener('click', () => rebuildStateUpToF2Step(idx));
+            stepsStrip.appendChild(chip);
+        });
+        renderStepsHighlight();
+    }
+
+    function renderStepsHighlight() {
+        const chips = stepsStrip.querySelectorAll('.step-chip');
+        chips.forEach((chip, idx) => {
+            chip.classList.toggle('current', idx === currentStepIndex);
+            chip.classList.toggle('done', idx < currentStepIndex);
+        });
+        if (currentStepIndex >= 0 && chips[currentStepIndex]) {
+            chips[currentStepIndex].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+    }
+
+    function playNextStep() {
+        if (!isPlaying || isStepAnimating) return;
+        const nextIdx = currentStepIndex + 1;
+        if (nextIdx >= f2Moves.length) {
+            setPlayingState(false);
+            return;
+        }
+
+        const stepMove = f2Moves[nextIdx];
+        const params = getMoveParams(stepMove);
+        // 含「2」的步驟明顯放慢（2.4 倍時長）
+        const doubleFactor = params && params.isDoubleTurn ? 2.4 : 1;
+
+        isStepAnimating = true;
+        currentStepIndex = nextIdx;
+        renderStepsHighlight();
+
+        const myToken = animToken;
+        const duration = Math.max(150, Math.round((300 * doubleFactor) / playbackSpeed));
+        animateMove(stepMove, duration, () => {
+            if (myToken !== animToken) return;
+            isStepAnimating = false;
+            if (isPlaying) playNextStep();
+        });
+    }
+
+    function loadFormulas(rawF1, rawF2, title = '公式演示', autoPlay = false) {
+        f1Moves = parseMoves(rawF1);
+        f2Moves = parseMoves(rawF2);
+        caseTitleEl.textContent = title;
+        f1PreviewEl.textContent = `前置: ${f1Moves.length ? f1Moves.join(' ') : '(無)'}`;
+        renderStepsList();
+        rebuildStateUpToF2Step(-1);
+
+        if (autoPlay && f2Moves.length > 0) {
+            setPlayingState(true);
+            playNextStep();
+        }
+    }
+
+    playBtn.addEventListener('click', () => {
+        if (f2Moves.length === 0) return;
+        if (isPlaying) {
+            animToken++;
+            isStepAnimating = false;
+            setPlayingState(false);
+            return;
+        }
+        if (currentStepIndex >= f2Moves.length - 1) {
+            rebuildStateUpToF2Step(-1);
+        }
+        setPlayingState(true);
+        playNextStep();
+    });
+
+    restartF2Btn.addEventListener('click', () => rebuildStateUpToF2Step(-1));
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            playbackSpeed = parseFloat(btn.dataset.speed) || 1;
+            document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initF1 = urlParams.get('f1') || "F R U' R' U R U R2 F' R U R U' R'";
+    const initF2 = urlParams.get('f2') || "R U R' U' R' F R2 U' R' U' R U R' F'";
+    const initTitle = urlParams.get('title') || 'T Perm';
+    loadFormulas(initF1, initF2, initTitle, false);
+
+    window.addEventListener('message', (event) => {
+        const data = event.data;
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'SET_FORMULAS') {
+            loadFormulas(data.f1 || '', data.f2 || '', data.title || '公式演示', Boolean(data.autoPlay));
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+    }
+    animate();
+</script>
+</body>
+</html>
