@@ -29,23 +29,16 @@
         .table-pane {
             flex: 1;
             min-width: 0;
-            padding: 16px 18px;
+            padding: 18px 20px;
             background: transparent;
         }
 
         .page-header {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .header-left {
-            display: flex;
             align-items: baseline;
-            gap: 10px;
+            margin-bottom: 12px;
+            gap: 12px;
             flex-wrap: wrap;
         }
 
@@ -60,35 +53,11 @@
             color: #64748b;
         }
 
-        .top-demo-btn {
-            padding: 7px 14px;
-            font-size: 13px;
-            font-weight: 700;
-            border: none;
-            border-radius: 8px;
-            background: #0284c7;
-            color: #fff;
-            cursor: pointer;
-            transition: background 0.15s ease, transform 0.1s ease;
-        }
-
-        .top-demo-btn:hover {
-            background: #0369a1;
-        }
-
-        .top-demo-btn:active {
-            transform: scale(0.97);
-        }
-
-        .top-demo-btn.is-open {
-            background: #334155;
-        }
-
         table.pll-table {
             width: 100%;
             border-collapse: collapse;
             font-size: 14px;
-            background: rgba(255, 255, 255, 0.92);
+            background: rgba(255, 255, 255, 0.9);
         }
 
         table.pll-table th,
@@ -160,7 +129,7 @@
         }
 
         .col-alg {
-            width: 260px;
+            width: 250px;
             font-family: Consolas, Monaco, monospace;
             font-size: 14.5px;
             font-weight: 700;
@@ -168,7 +137,7 @@
         }
 
         .alg-item {
-            padding: 3px 5px;
+            padding: 2px 4px;
             border-radius: 5px;
         }
 
@@ -197,22 +166,15 @@
         .demo-tag {
             display: inline-block;
             margin-top: 5px;
-            padding: 3px 8px;
-            font-size: 11.5px;
+            padding: 2px 7px;
+            font-size: 11px;
             font-family: sans-serif;
-            font-weight: 700;
-            border: none;
-            border-radius: 5px;
+            border-radius: 4px;
             background: #0284c7;
             color: #fff;
-            cursor: pointer;
         }
 
-        .demo-tag:hover {
-            background: #0369a1;
-        }
-
-        /* 桌機右側演示區 */
+        /* 右側無縫嵌入演示區：預設隱藏，點公式才出現 */
         .stage-pane {
             display: none;
             width: 440px;
@@ -221,37 +183,10 @@
             position: sticky;
             top: 0;
             background: transparent;
-            border-left: 1px solid rgba(15, 23, 42, 0.12);
+            border-left: 1px solid rgba(15, 23, 42, 0.1);
         }
 
         .workspace.demo-open .stage-pane {
-            display: block;
-        }
-
-        /* 固定在畫面右上角，橫向／直向都不會被內層控制列蓋住 */
-        .close-demo-btn {
-            position: fixed;
-            top: 14px;
-            right: 14px;
-            z-index: 50;
-            padding: 6px 12px;
-            font-size: 12.5px;
-            font-weight: 700;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.28);
-            background: rgba(15, 23, 42, 0.92);
-            color: #fff;
-            cursor: pointer;
-            display: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-        }
-
-        .close-demo-btn:hover {
-            background: #dc2626;
-            border-color: #fca5a5;
-        }
-
-        .workspace.demo-open .close-demo-btn {
             display: block;
         }
 
@@ -263,53 +198,35 @@
             display: block;
         }
 
-        /* 手機／窄螢幕（含橫向）改為可收合的浮動預覽窗 */
         @media (max-width: 960px) {
-            .workspace,
-            .workspace.demo-open {
+            .workspace {
                 flex-direction: column;
                 background: #f8fafc;
             }
-
-            .table-pane {
-                padding: 12px;
+            .workspace.demo-open {
+                background: #f8fafc;
             }
-
             .stage-pane {
-                display: none;
-                position: fixed;
+                width: 100%;
+                height: 390px;
                 top: auto;
-                left: 8px;
-                right: 8px;
-                bottom: 8px;
-                width: auto;
-                height: min(72dvh, 340px);
-                z-index: 35;
-                border: 1px solid rgba(15, 23, 42, 0.25);
-                border-radius: 14px;
-                overflow: hidden;
-                background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
-                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
-            }
-
-            .workspace.demo-open .stage-pane {
-                display: block;
+                bottom: 0;
+                position: sticky;
+                z-index: 30;
+                border-left: none;
+                border-top: 1px solid rgba(15, 23, 42, 0.12);
+                background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
             }
         }
     </style>
 </head>
 <body>
 
-<button type="button" class="close-demo-btn" id="close-demo-btn">✕ 關閉 DEMO</button>
-
 <div class="workspace" id="workspace">
     <div class="table-pane" id="table-pane">
         <div class="page-header">
-            <div class="header-left">
-                <h1>3x3 PLL 公式教學表</h1>
-                <span>點「看 DEMO」或點公式開啟演示；有空白處可點或按「✕ 關閉 DEMO」收起</span>
-            </div>
-            <button type="button" class="top-demo-btn" id="toggle-demo-btn">看 DEMO</button>
+            <h1>3x3 PLL 公式教學表</h1>
+            <span>點擊公式即可開啟演示；點擊空白處可收起演示</span>
         </div>
 
         <table class="pll-table">
@@ -537,27 +454,15 @@
     ];
 
     const workspaceEl = document.getElementById('workspace');
-    const toggleDemoBtn = document.getElementById('toggle-demo-btn');
-    const closeDemoBtn = document.getElementById('close-demo-btn');
+    const stagePaneEl = document.getElementById('stage-pane');
     const tbody = document.getElementById('pll-tbody');
     const demoIframe = document.getElementById('demo-iframe');
-    let lastSelectedRow = null;
-
-    function syncDemoButtonLabel() {
-        const isOpen = workspaceEl.classList.contains('demo-open');
-        toggleDemoBtn.textContent = isOpen ? '收起 DEMO' : '看 DEMO';
-        toggleDemoBtn.classList.toggle('is-open', isOpen);
-    }
 
     function openDemoForFormula(title, f1, f2, trEl) {
         document.querySelectorAll('#pll-tbody tr').forEach(r => r.classList.remove('selected'));
-        if (trEl) {
-            trEl.classList.add('selected');
-            lastSelectedRow = trEl;
-        }
+        if (trEl) trEl.classList.add('selected');
 
         workspaceEl.classList.add('demo-open');
-        syncDemoButtonLabel();
 
         demoIframe.contentWindow.postMessage({
             type: 'SET_FORMULAS',
@@ -571,34 +476,14 @@
     function hideDemo() {
         workspaceEl.classList.remove('demo-open');
         document.querySelectorAll('#pll-tbody tr').forEach(r => r.classList.remove('selected'));
-        syncDemoButtonLabel();
     }
 
-    toggleDemoBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (workspaceEl.classList.contains('demo-open')) {
-            hideDemo();
-            return;
-        }
-        const targetRow = lastSelectedRow || tbody.querySelector('tr');
-        if (targetRow) {
-            targetRow.click();
-        } else {
-            workspaceEl.classList.add('demo-open');
-            syncDemoButtonLabel();
-        }
-    });
-
-    closeDemoBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        hideDemo();
-    });
-
-    // 點擊空白處時收起演示區
+    // 點擊空白處時隱藏演示區
     document.addEventListener('click', (e) => {
         if (!workspaceEl.classList.contains('demo-open')) return;
-        const clickedInsideDemoOrTrigger = e.target.closest('.alg-item, .demo-tag, .top-demo-btn, .close-demo-btn, tbody tr, #stage-pane');
-        if (!clickedInsideDemoOrTrigger) {
+        const clickedFormulaTrigger = e.target.closest('.alg-item, tbody tr');
+        const clickedStage = e.target.closest('#stage-pane');
+        if (!clickedFormulaTrigger && !clickedStage) {
             hideDemo();
         }
     });
@@ -648,20 +533,7 @@
         row.algs.forEach((algItem, idx) => {
             const wrap = document.createElement('div');
             wrap.className = 'alg-item' + (idx > 0 ? ' alg-sub' : '');
-
-            const textSpan = document.createElement('span');
-            textSpan.textContent = algItem.f2 + ' ';
-
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'demo-tag';
-            btn.textContent = `看 DEMO · ${algItem.label}`;
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                openDemoForFormula(`${row.id} (${algItem.label})`, algItem.f1, algItem.f2, tr);
-            });
-
-            wrap.append(textSpan, btn);
+            wrap.innerHTML = `${algItem.f2} <span class="demo-tag">演示 ${algItem.label}</span>`;
             wrap.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openDemoForFormula(`${row.id} (${algItem.label})`, algItem.f1, algItem.f2, tr);
