@@ -228,20 +228,27 @@
             display: block;
         }
 
+        /* 固定在畫面右上角，橫向／直向都不會被內層控制列蓋住 */
         .close-demo-btn {
             position: fixed;
-            top: 12px;
-            right: 22px;
-            z-index: 40;
-            padding: 5px 10px;
-            font-size: 12px;
+            top: 14px;
+            right: 14px;
+            z-index: 50;
+            padding: 6px 12px;
+            font-size: 12.5px;
             font-weight: 700;
-            border-radius: 7px;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(15, 23, 42, 0.85);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: rgba(15, 23, 42, 0.92);
             color: #fff;
             cursor: pointer;
             display: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .close-demo-btn:hover {
+            background: #dc2626;
+            border-color: #fca5a5;
         }
 
         .workspace.demo-open .close-demo-btn {
@@ -256,7 +263,7 @@
             display: block;
         }
 
-        /* 手機／窄螢幕（含橫向）改為可收合的浮動預覽窗，避免卡住表格 */
+        /* 手機／窄螢幕（含橫向）改為可收合的浮動預覽窗 */
         @media (max-width: 960px) {
             .workspace,
             .workspace.demo-open {
@@ -272,39 +279,35 @@
                 display: none;
                 position: fixed;
                 top: auto;
-                left: 10px;
-                right: 10px;
-                bottom: 10px;
+                left: 8px;
+                right: 8px;
+                bottom: 8px;
                 width: auto;
-                height: min(62dvh, 360px);
+                height: min(72dvh, 340px);
                 z-index: 35;
-                border: 1px solid rgba(15, 23, 42, 0.2);
+                border: 1px solid rgba(15, 23, 42, 0.25);
                 border-radius: 14px;
                 overflow: hidden;
                 background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
-                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
             }
 
             .workspace.demo-open .stage-pane {
                 display: block;
-            }
-
-            .close-demo-btn {
-                top: auto;
-                bottom: calc(min(62dvh, 360px) - 34px);
-                right: 20px;
             }
         }
     </style>
 </head>
 <body>
 
+<button type="button" class="close-demo-btn" id="close-demo-btn">✕ 關閉 DEMO</button>
+
 <div class="workspace" id="workspace">
     <div class="table-pane" id="table-pane">
         <div class="page-header">
             <div class="header-left">
                 <h1>3x3 PLL 公式教學表</h1>
-                <span>點「看 DEMO」或點公式開啟演示；點空白處可收起</span>
+                <span>點「看 DEMO」或點公式開啟演示；有空白處可點或按「✕ 關閉 DEMO」收起</span>
             </div>
             <button type="button" class="top-demo-btn" id="toggle-demo-btn">看 DEMO</button>
         </div>
@@ -324,7 +327,6 @@
     </div>
 
     <div class="stage-pane" id="stage-pane">
-        <button type="button" class="close-demo-btn" id="close-demo-btn">✕ 關閉</button>
         <iframe
             id="demo-iframe"
             allowtransparency="true"
