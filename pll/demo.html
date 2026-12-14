@@ -6,12 +6,11 @@
     <title>3D 公式演示器</title>
     <style>
         :root {
-            --card-bg: rgba(24, 27, 38, 0.78);
-            --border: rgba(255, 255, 255, 0.14);
-            --accent: #0284c7;
+            --card-bg: rgba(24, 27, 38, 0.82);
+            --border: rgba(255, 255, 255, 0.16);
             --active-bg: #ffb703;
             --active-text: #11131a;
-            --done-bg: rgba(2, 132, 199, 0.16);
+            --done-bg: rgba(2, 132, 199, 0.22);
             --text: #f8f9fa;
             --muted: #cbd5e1;
         }
@@ -47,12 +46,54 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            z-index: 20;
-            pointer-events: none;
+            gap: 10px;
+            z-index: 30;
+            pointer-events: auto;
         }
 
-        #case-badge strong { color: #7dd3fc; }
-        #case-badge span { color: var(--muted); font-family: monospace; font-size: 11.5px; }
+        #case-title {
+            color: #7dd3fc;
+            white-space: nowrap;
+        }
+
+        .badge-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        #f1-preview {
+            color: var(--muted);
+            font-family: monospace;
+            font-size: 11.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #close-btn {
+            flex-shrink: 0;
+            width: 26px;
+            height: 26px;
+            padding: 0;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #close-btn:hover {
+            background: #dc2626;
+            border-color: #fca5a5;
+        }
 
         #player-dock {
             position: fixed;
@@ -65,7 +106,7 @@
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 9px 11px;
-            z-index: 20;
+            z-index: 30;
             display: flex;
             flex-direction: column;
             gap: 8px;
@@ -153,7 +194,10 @@
 
 <div id="case-badge">
     <strong id="case-title">T Perm</strong>
-    <span id="f1-preview">前置: -</span>
+    <div class="badge-right">
+        <span id="f1-preview">前置: -</span>
+        <button type="button" id="close-btn" title="關閉">✕</button>
+    </div>
 </div>
 
 <div id="player-dock">
@@ -273,11 +317,15 @@
         parent.add(sticker);
     }
 
-    function resetCubeGeometry() {
+    function clearCube() {
         while (cubeGroup.children.length > 0) {
             cubeGroup.remove(cubeGroup.children[0]);
         }
         cubies = [];
+    }
+
+    function buildFreshCube() {
+        clearCube();
         const offset = 0.483;
 
         for (let x = -1; x <= 1; x++) {
@@ -360,21 +408,49 @@
         });
     }
 
-    function applyMoveInstant(move) {
+    // 用每次 90 度精確旋轉重算跳步狀態，避免連續矩陣反算累積誤差
+    function applyExactStep(move) {
         const params = getMoveParams(move);
         if (!params) return;
-        pivot.rotation.set(0, 0, 0);
-        pivot.updateMatrixWorld();
 
+        pivot.rotation.set(0, 0, 0);
+        pivot.position.set(0, 0, 0);
+        pivot.updateMatrixWorld(true);
+
+        const moving = [];
         cubies.forEach(cubie => {
             const coord = Math.round(cubie.position[params.axis] / CUBIE_SPACING);
-            if (params.layers.includes(coord)) pivot.attach(cubie);
+            if (params.layers.includes(coord)) {
+                pivot.attach(cubie);
+                moving.push(cubie);
+            }
         });
 
-        pivot.rotation[params.axis] = params.angle;
-        pivot.updateMatrixWorld();
-        snapCubies();
+        const quarters = Math.round(Math.abs(params.angle) / (Math.PI / 2));
+        const stepAngle = (params.angle >= 0 ? 1 : -1) * (Math.PI / 2);
+
+        for (let q = 0; q < quarters; q++) {
+            pivot.rotation[params.axis] += stepAngle;
+            pivot.updateMatrixWorld(true);
+        }
+
+        moving.forEach(cubie => {
+            cubeGroup.attach(cubie);
+            cubie.position.x = Math.round(cubie.position.x / CUBIE_SPACING) * CUBIE_SPACING;
+            cubie.position.y = Math.round(cubie.position.y / CUBIE_SPACING) * CUBIE_SPACING;
+            cubie.position.z = Math.round(cubie.position.z / CUBIE_SPACING) * CUBIE_SPACING;
+
+            const snap90 = (rad) => Math.round(rad / (Math.PI / 2)) * (Math.PI / 2);
+            cubie.rotation.set(
+                snap90(cubie.rotation.x),
+                snap90(cubie.rotation.y),
+                snap90(cubie.rotation.z)
+            );
+            cubie.updateMatrix();
+        });
+
         pivot.rotation.set(0, 0, 0);
+        pivot.updateMatrixWorld(true);
     }
 
     function animateMove(move, duration, onDone) {
@@ -392,7 +468,6 @@
         const startTime = performance.now();
         function frame(now) {
             const t = Math.min((now - startTime) / duration, 1);
-            // 轉兩次時用較平穩的 easeInOutCubic，視覺上更有「轉兩下」的節奏
             const ease = params.isDoubleTurn
                 ? (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
                 : (1 - Math.pow(1 - t, 3));
@@ -424,6 +499,7 @@
     const playBtn = document.getElementById('play-btn');
     const restartF2Btn = document.getElementById('restart-f2-btn');
     const stepsStrip = document.getElementById('steps-strip');
+    const closeBtn = document.getElementById('close-btn');
 
     function setPlayingState(playing) {
         isPlaying = playing;
@@ -436,12 +512,12 @@
         isStepAnimating = false;
         setPlayingState(false);
 
-        resetCubeGeometry();
-        f1Moves.forEach(m => applyMoveInstant(m));
+        buildFreshCube();
+        f1Moves.forEach(m => applyExactStep(m));
 
         const clampedIdx = Math.max(-1, Math.min(targetIdx, f2Moves.length - 1));
         for (let i = 0; i <= clampedIdx; i++) {
-            applyMoveInstant(f2Moves[i]);
+            applyExactStep(f2Moves[i]);
         }
         currentStepIndex = clampedIdx;
         renderStepsHighlight();
@@ -481,7 +557,6 @@
 
         const stepMove = f2Moves[nextIdx];
         const params = getMoveParams(stepMove);
-        // 含「2」的步驟明顯放慢（2.4 倍時長）
         const doubleFactor = params && params.isDoubleTurn ? 2.4 : 1;
 
         isStepAnimating = true;
@@ -510,6 +585,13 @@
             playNextStep();
         }
     }
+
+    closeBtn.addEventListener('click', () => {
+        animToken++;
+        isStepAnimating = false;
+        setPlayingState(false);
+        window.parent.postMessage({ type: 'CLOSE_DEMO' }, '*');
+    });
 
     playBtn.addEventListener('click', () => {
         if (f2Moves.length === 0) return;
